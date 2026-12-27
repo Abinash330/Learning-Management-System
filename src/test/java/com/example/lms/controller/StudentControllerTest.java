@@ -2,6 +2,8 @@ package com.example.lms.controller;
 
 import com.example.lms.assignment.service.AssignmentService;
 import com.example.lms.course.model.Course;
+import com.example.lms.course.model.CourseNote;
+import com.example.lms.course.service.CourseNoteService;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.doubt.service.DoubtService;
 import com.example.lms.enrollment.model.Enrollment;
@@ -28,7 +30,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +57,8 @@ public class StudentControllerTest {
     private UserService userService;
     @Mock
     private CourseService courseService;
+    @Mock
+    private CourseNoteService courseNoteService;
     @Mock
     private EnrollmentService enrollmentService;
     @Mock
@@ -143,6 +149,28 @@ public class StudentControllerTest {
                 .andExpect(view().name("student/browse-courses"))
                 .andExpect(model().attribute("allCourses", List.of(course)))
                 .andExpect(model().attribute("enrolledCourseIds", Collections.emptyList()));
+    }
+
+    @Test
+    void testSStartCourseLoadsSectionWiseNotes() throws Exception {
+        Course course = new Course(30001, "Core Java & OOP Mastery", "OOP Course", null, 0);
+        CourseNote note = new CourseNote(course, "1. Java Fundamentals", 1, 1, "1.1 Class and Object", "Summary", "## Body");
+        Map<String, List<CourseNote>> grouped = new LinkedHashMap<>();
+        grouped.put("1. Java Fundamentals", List.of(note));
+
+        when(courseService.getCourseById(30001)).thenReturn(Optional.of(course));
+        when(courseNoteService.getNotesByCourse(course)).thenReturn(List.of(note));
+        when(courseNoteService.getNotesGroupedBySection(course)).thenReturn(grouped);
+        when(videoService.getVideosByCourse(course)).thenReturn(Collections.emptyList());
+        when(assignmentService.getAssignmentsByCourseOrderByCreatedAtDesc(course)).thenReturn(Collections.emptyList());
+        when(examService.getExamsByCourse(course)).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/s-start-course").param("id", "30001"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("student/start-course"))
+                .andExpect(model().attribute("notesCount", 1))
+                .andExpect(model().attribute("notesBySection", grouped))
+                .andExpect(model().attribute("notes", List.of(note)));
     }
 
     @Test

@@ -4,6 +4,8 @@ import com.example.lms.assignment.model.Assignment;
 import com.example.lms.assignment.model.AssignmentSubmission;
 import com.example.lms.assignment.service.AssignmentService;
 import com.example.lms.course.model.Course;
+import com.example.lms.course.model.CourseNote;
+import com.example.lms.course.service.CourseNoteService;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.doubt.model.Doubt;
 import com.example.lms.doubt.service.DoubtService;
@@ -27,7 +29,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -36,6 +40,7 @@ public class StudentController {
 
     private final UserService userService;
     private final CourseService courseService;
+    private final CourseNoteService courseNoteService;
     private final EnrollmentService enrollmentService;
     private final AssignmentService assignmentService;
     private final ExamService examService;
@@ -47,6 +52,7 @@ public class StudentController {
     @Autowired
     public StudentController(UserService userService,
                              CourseService courseService,
+                             CourseNoteService courseNoteService,
                              EnrollmentService enrollmentService,
                              AssignmentService assignmentService,
                              ExamService examService,
@@ -56,6 +62,7 @@ public class StudentController {
                              StudentService studentService) {
         this.userService = userService;
         this.courseService = courseService;
+        this.courseNoteService = courseNoteService;
         this.enrollmentService = enrollmentService;
         this.assignmentService = assignmentService;
         this.examService = examService;
@@ -222,8 +229,13 @@ public class StudentController {
             Optional<Course> cOpt = courseService.getCourseById(courseId);
             if (cOpt.isPresent()) {
                 Course course = cOpt.get();
+                List<CourseNote> notes = courseNoteService.getNotesByCourse(course);
+                Map<String, List<CourseNote>> notesBySection = courseNoteService.getNotesGroupedBySection(course);
                 model.addAttribute("course", course);
                 model.addAttribute("videos", videoService.getVideosByCourse(course));
+                model.addAttribute("notes", notes != null ? notes : Collections.emptyList());
+                model.addAttribute("notesBySection", notesBySection != null ? notesBySection : Collections.emptyMap());
+                model.addAttribute("notesCount", notes != null ? notes.size() : 0);
                 model.addAttribute("assignments", assignmentService.getAssignmentsByCourseOrderByCreatedAtDesc(course));
                 model.addAttribute("exams", examService.getExamsByCourse(course));
             }
