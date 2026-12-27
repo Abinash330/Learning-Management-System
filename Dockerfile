@@ -2,15 +2,26 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
 
-# Copy pom.xml and dependencies
+# Copy pom.xml and configure Google's Maven Central mirror (avoids HTTP 429 on Render)
 COPY pom.xml ./
-RUN mvn dependency:go-offline -B || true
+RUN mkdir -p /root/.m2 && printf '%s\n' \
+    '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">' \
+    '  <mirrors>' \
+    '    <mirror>' \
+    '      <id>google-maven-central</id>' \
+    '      <name>GCS Maven Central mirror</name>' \
+    '      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>' \
+    '      <mirrorOf>central</mirrorOf>' \
+    '    </mirror>' \
+    '  </mirrors>' \
+    '</settings>' > /root/.m2/settings.xml \
+    && mvn dependency:resolve dependency:resolve-plugins -B
 
 # Copy source code and webapp resources
 COPY src ./src
 
-# Package the application skipping tests
-RUN mvn clean package -DskipTests -B
+# Package the application skipping tests (offline first, fallback to GCS mirror)
+RUN mvn clean package -DskipTests -B -o || mvn clean package -DskipTests -B
 
 # ── Stage 2: Minimal Production Runtime ──
 FROM eclipse-temurin:17-jre-jammy
