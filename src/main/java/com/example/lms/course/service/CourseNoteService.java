@@ -10,4 +10,8 @@ public interface CourseNoteService {
     List<CourseNote> getNotesByCourse(Course course);
     Map<String, List<CourseNote>> getNotesGroupedBySection(Course course);
     long countNotesByCourse(Course course);
+
+    List<CourseNote> getInterviewQuestionsByCourse(Course course);
+    Map<String, List<CourseNote>> getInterviewQuestionsGroupedBySection(Course course);
+    long countInterviewQuestionsByCourse(Course course);
 }

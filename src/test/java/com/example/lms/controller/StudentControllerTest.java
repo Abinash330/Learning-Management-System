@@ -155,12 +155,18 @@ public class StudentControllerTest {
     void testSStartCourseLoadsSectionWiseNotes() throws Exception {
         Course course = new Course(30001, "Core Java & OOP Mastery", "OOP Course", null, 0);
         CourseNote note = new CourseNote(course, "1. Java Fundamentals", 1, 1, "1.1 Class and Object", "Summary", "## Body");
+        CourseNote interviewNote = new CourseNote(course, "Core Java Fundamentals (Q1–Q113)", 1, 1,
+                "1. What is Java? (Q1–Q6)", "Java basics", "### Q1. What is Java?", "INTERVIEW");
         Map<String, List<CourseNote>> grouped = new LinkedHashMap<>();
         grouped.put("1. Java Fundamentals", List.of(note));
+        Map<String, List<CourseNote>> interviewGrouped = new LinkedHashMap<>();
+        interviewGrouped.put("Core Java Fundamentals (Q1–Q113)", List.of(interviewNote));
 
         when(courseService.getCourseById(30001)).thenReturn(Optional.of(course));
         when(courseNoteService.getNotesByCourse(course)).thenReturn(List.of(note));
         when(courseNoteService.getNotesGroupedBySection(course)).thenReturn(grouped);
+        when(courseNoteService.getInterviewQuestionsByCourse(course)).thenReturn(List.of(interviewNote));
+        when(courseNoteService.getInterviewQuestionsGroupedBySection(course)).thenReturn(interviewGrouped);
         when(videoService.getVideosByCourse(course)).thenReturn(Collections.emptyList());
         when(assignmentService.getAssignmentsByCourseOrderByCreatedAtDesc(course)).thenReturn(Collections.emptyList());
         when(examService.getExamsByCourse(course)).thenReturn(Collections.emptyList());
@@ -170,7 +176,10 @@ public class StudentControllerTest {
                 .andExpect(view().name("student/start-course"))
                 .andExpect(model().attribute("notesCount", 1))
                 .andExpect(model().attribute("notesBySection", grouped))
-                .andExpect(model().attribute("notes", List.of(note)));
+                .andExpect(model().attribute("notes", List.of(note)))
+                .andExpect(model().attribute("interviewCount", 1))
+                .andExpect(model().attribute("interviewBySection", interviewGrouped))
+                .andExpect(model().attribute("interviewNotes", List.of(interviewNote)));
     }
 
     @Test

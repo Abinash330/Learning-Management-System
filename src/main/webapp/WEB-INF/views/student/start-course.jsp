@@ -191,6 +191,12 @@
                 </button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="interview-tab" data-bs-toggle="tab" data-bs-target="#interview" type="button" role="tab">
+                    <i class="bi bi-patch-question-fill me-2"></i>Interview Q&amp;A
+                    <span class="badge bg-light text-dark ms-1 rounded-pill">${empty interviewCount ? 0 : interviewCount}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" id="assignments-tab" data-bs-toggle="tab" data-bs-target="#assignments" type="button" role="tab">
                     <i class="bi bi-journal-text me-2"></i>Assignments
                     <span class="badge bg-light text-dark ms-1 rounded-pill">${empty assignments ? 0 : assignments.size()}</span>
@@ -357,6 +363,130 @@
                         <div class="d-none" id="noteRawStore">
                             <c:forEach var="note" items="${notes}">
                                 <textarea id="note-raw-${note.id}"><c:out value="${note.content}" /></textarea>
+                            </c:forEach>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+
+            <!-- Interview Questions Tab -->
+            <div class="tab-pane fade" id="interview" role="tabpanel">
+                <c:choose>
+                    <c:when test="${empty interviewBySection}">
+                        <div class="content-card text-center py-5 text-muted">
+                            <i class="bi bi-patch-question fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                            <h5 class="fw-bold text-secondary">No interview questions available yet</h5>
+                            <p class="mb-0 small">Interview Q&amp;A for this course will appear here once published.</p>
+                        </div>
+                    </c:when>
+                    <c:otherwise>
+                        <!-- Toolbar: Search + Progress -->
+                        <div class="notes-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3">
+                            <div class="position-relative flex-grow-1" style="max-width:440px;">
+                                <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                                <input type="text" id="iqSearchInput" class="form-control rounded-pill ps-5" placeholder="Search interview questions (e.g., JIT, WORA, pass-by-value, GC)..." oninput="iqExplorer.filter()">
+                            </div>
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+                                <div style="min-width:190px;">
+                                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                        <span class="text-muted">Practiced</span>
+                                        <span id="iqProgressLabel" class="text-primary">0 / ${interviewCount}</span>
+                                    </div>
+                                    <div class="progress" style="height:8px;border-radius:50px;">
+                                        <div id="iqProgressBar" class="progress-bar" style="width:0%;background:linear-gradient(90deg,#f59e0b,#10b981);"></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="iqExplorer.toggleAll()">
+                                    <i class="bi bi-arrows-expand me-1"></i><span id="iqToggleAllLabel">Collapse All</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="row g-4 align-items-start">
+                            <div class="col-lg-4">
+                                <div class="notes-sidebar">
+                                    <div class="accordion accordion-flush" id="iqAccordion">
+                                        <c:forEach var="entry" items="${interviewBySection}" varStatus="secStatus">
+                                            <c:set var="iqSecId" value="iqSection_${secStatus.index}" />
+                                            <div class="accordion-item iq-section-item">
+                                                <h2 class="accordion-header">
+                                                    <button class="accordion-button ${secStatus.index == 0 ? '' : 'collapsed'}" type="button"
+                                                            data-bs-toggle="collapse" data-bs-target="#${iqSecId}"
+                                                            aria-expanded="${secStatus.index == 0 ? 'true' : 'false'}" aria-controls="${iqSecId}">
+                                                        <span class="d-flex align-items-center justify-content-between w-100 me-2">
+                                                            <span><c:out value="${entry.key}" /></span>
+                                                            <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill ms-2 section-count-badge">${entry.value.size()}</span>
+                                                        </span>
+                                                    </button>
+                                                </h2>
+                                                <div id="${iqSecId}" class="accordion-collapse collapse show">
+                                                    <div class="accordion-body">
+                                                        <c:forEach var="iq" items="${entry.value}">
+                                                            <button type="button"
+                                                                    class="note-item-btn iq-item-btn"
+                                                                    id="iq-btn-${iq.id}"
+                                                                    data-note-id="${iq.id}"
+                                                                    data-note-title="${fn:escapeXml(iq.title)}"
+                                                                    data-note-section="${fn:escapeXml(iq.sectionName)}"
+                                                                    data-search-text="${fn:escapeXml(fn:toLowerCase(iq.title))} ${fn:escapeXml(fn:toLowerCase(iq.sectionName))} ${fn:escapeXml(fn:toLowerCase(iq.summary))}"
+                                                                    onclick="iqExplorer.open('${iq.id}')">
+                                                                <i class="bi bi-check-circle-fill note-check-icon"></i>
+                                                                <span><c:out value="${iq.title}" /></span>
+                                                            </button>
+                                                        </c:forEach>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </c:forEach>
+                                    </div>
+                                    <div id="iqNoMatches" class="text-center text-muted small py-4 d-none">
+                                        <i class="bi bi-search d-block fs-4 mb-1"></i>No matching interview questions found.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-8">
+                                <div class="note-reader" id="iqReaderCard">
+                                    <div class="note-reader-header">
+                                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                                            <div>
+                                                <span id="iqSectionBadge" class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-1 mb-2 fw-semibold"></span>
+                                                <h3 id="iqTitle" class="fw-bold mb-0" style="color:#0f172a;">Select a question set to start practicing</h3>
+                                            </div>
+                                            <div class="d-flex gap-2 flex-wrap note-action-btns">
+                                                <button type="button" id="iqMarkCompleteBtn" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" onclick="iqExplorer.toggleComplete()">
+                                                    <i class="bi bi-check2-circle me-1"></i>Mark Practiced
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="iqExplorer.download()" title="Download Markdown">
+                                                    <i class="bi bi-download"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="window.print()" title="Print Questions">
+                                                    <i class="bi bi-printer"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div id="iqContent" class="note-markdown">
+                                        <p class="text-muted">Pick any category on the left to review interview questions, clear answers, and Java code examples.</p>
+                                    </div>
+
+                                    <div class="note-reader-nav d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                                        <button type="button" id="iqPrevBtn" class="btn btn-outline-primary btn-action" onclick="iqExplorer.navigate(-1)">
+                                            <i class="bi bi-arrow-left me-1"></i> Previous
+                                        </button>
+                                        <span id="iqPositionLabel" class="small text-muted fw-semibold"></span>
+                                        <button type="button" id="iqNextBtn" class="btn btn-primary btn-action" onclick="iqExplorer.navigate(1)">
+                                            Next <i class="bi bi-arrow-right ms-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-none" id="iqRawStore">
+                            <c:forEach var="iq" items="${interviewNotes}">
+                                <textarea id="iq-raw-${iq.id}"><c:out value="${iq.content}" /></textarea>
                             </c:forEach>
                         </div>
                     </c:otherwise>
@@ -687,6 +817,191 @@
             // Initialize first note right away
             updateProgressUI();
             window.openNote(noteButtons[0].getAttribute('data-note-id'));
+        })();
+
+        // ── Interview Q&A Explorer (independent progress tracker & reader) ──
+        window.iqExplorer = (function () {
+            const storageKey = 'lms_interview_practiced_${course.id}';
+            const buttons = Array.prototype.slice.call(document.querySelectorAll('.iq-item-btn'));
+            let currentId = null;
+            let allExpanded = true;
+
+            function getSet() {
+                try {
+                    const s = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                    return new Set(Array.isArray(s) ? s.map(String) : []);
+                } catch (e) { return new Set(); }
+            }
+
+            function saveSet(setObj) {
+                try { localStorage.setItem(storageKey, JSON.stringify(Array.from(setObj))); } catch (e) {}
+            }
+
+            function updateProgress() {
+                const done = getSet();
+                let count = 0;
+                buttons.forEach(function (b) {
+                    const id = b.getAttribute('data-note-id');
+                    if (done.has(id)) { b.classList.add('completed'); count++; }
+                    else { b.classList.remove('completed'); }
+                });
+                const total = buttons.length;
+                const pct = total > 0 ? Math.round((count * 100) / total) : 0;
+                const lbl = document.getElementById('iqProgressLabel');
+                const bar = document.getElementById('iqProgressBar');
+                if (lbl) lbl.textContent = count + ' / ' + total + ' (' + pct + '%)';
+                if (bar) bar.style.width = pct + '%';
+
+                const markBtn = document.getElementById('iqMarkCompleteBtn');
+                if (markBtn && currentId) {
+                    if (done.has(currentId)) {
+                        markBtn.classList.remove('btn-outline-success');
+                        markBtn.classList.add('btn-success');
+                        markBtn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Practiced';
+                    } else {
+                        markBtn.classList.remove('btn-success');
+                        markBtn.classList.add('btn-outline-success');
+                        markBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Mark Practiced';
+                    }
+                }
+            }
+
+            function enhance(container) {
+                container.querySelectorAll('pre').forEach(function (preEl) {
+                    if (preEl.parentElement && preEl.parentElement.classList.contains('code-block-wrapper')) return;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'code-block-wrapper';
+                    preEl.parentElement.insertBefore(wrap, preEl);
+                    wrap.appendChild(preEl);
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'copy-code-btn';
+                    btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy';
+                    btn.addEventListener('click', function () {
+                        const txt = preEl.innerText || '';
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(txt).then(function () {
+                                btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied';
+                                setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy'; }, 1500);
+                            });
+                        }
+                    });
+                    wrap.appendChild(btn);
+                });
+
+                container.querySelectorAll('blockquote').forEach(function (bq) {
+                    const txt = (bq.textContent || '').trim();
+                    if (txt.indexOf('[!WARNING]') === 0 || txt.indexOf('[!CAUTION]') === 0) bq.classList.add('alert-warning');
+                    else if (txt.indexOf('[!TIP]') === 0) bq.classList.add('alert-tip');
+                    else if (txt.indexOf('[!IMPORTANT]') === 0) bq.classList.add('alert-important');
+                    bq.innerHTML = bq.innerHTML.replace(/\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/g, '<strong>$1:</strong> ');
+                });
+            }
+
+            function open(id) {
+                const btn = document.getElementById('iq-btn-' + id);
+                const rawEl = document.getElementById('iq-raw-' + id);
+                if (!btn || !rawEl) return;
+
+                currentId = String(id);
+                buttons.forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+
+                const col = btn.closest('.accordion-collapse');
+                if (col && !col.classList.contains('show') && window.bootstrap) {
+                    bootstrap.Collapse.getOrCreateInstance(col, { toggle: false }).show();
+                }
+
+                document.getElementById('iqSectionBadge').textContent = btn.getAttribute('data-note-section') || '';
+                document.getElementById('iqTitle').textContent = btn.getAttribute('data-note-title') || '';
+
+                const mdText = rawEl.value || '';
+                const contentEl = document.getElementById('iqContent');
+                if (window.marked) {
+                    const rendered = marked.parse(mdText);
+                    contentEl.innerHTML = window.DOMPurify ? DOMPurify.sanitize(rendered) : rendered;
+                    enhance(contentEl);
+                } else {
+                    const pre = document.createElement('pre');
+                    pre.textContent = mdText;
+                    contentEl.innerHTML = '';
+                    contentEl.appendChild(pre);
+                }
+
+                const idx = buttons.indexOf(btn);
+                document.getElementById('iqPrevBtn').disabled = (idx <= 0);
+                document.getElementById('iqNextBtn').disabled = (idx >= buttons.length - 1);
+                document.getElementById('iqPositionLabel').textContent = 'Set ' + (idx + 1) + ' of ' + buttons.length;
+                updateProgress();
+
+                if (window.innerWidth < 992) {
+                    document.getElementById('iqReaderCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+
+            if (buttons.length > 0) {
+                updateProgress();
+                open(buttons[0].getAttribute('data-note-id'));
+            }
+
+            return {
+                open: open,
+                navigate: function (delta) {
+                    if (!currentId) return;
+                    const idx = buttons.findIndex(function (b) { return b.getAttribute('data-note-id') === currentId; });
+                    const target = idx + delta;
+                    if (target >= 0 && target < buttons.length) open(buttons[target].getAttribute('data-note-id'));
+                },
+                toggleComplete: function () {
+                    if (!currentId) return;
+                    const s = getSet();
+                    if (s.has(currentId)) s.delete(currentId); else s.add(currentId);
+                    saveSet(s);
+                    updateProgress();
+                },
+                download: function () {
+                    if (!currentId) return;
+                    const rawEl = document.getElementById('iq-raw-' + currentId);
+                    const btn = document.getElementById('iq-btn-' + currentId);
+                    if (!rawEl || !btn) return;
+                    const title = (btn.getAttribute('data-note-title') || 'interview_qa').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                    const blob = new Blob([rawEl.value || ''], { type: 'text/markdown;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = title + '.md';
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                },
+                filter: function () {
+                    const q = (document.getElementById('iqSearchInput').value || '').trim().toLowerCase();
+                    let visible = 0;
+                    document.querySelectorAll('.iq-section-item').forEach(function (sec) {
+                        const secBtns = sec.querySelectorAll('.iq-item-btn');
+                        let secVisible = 0;
+                        secBtns.forEach(function (b) {
+                            const match = !q || (b.getAttribute('data-search-text') || '').indexOf(q) !== -1;
+                            b.style.display = match ? '' : 'none';
+                            if (match) { secVisible++; visible++; }
+                        });
+                        sec.style.display = secVisible > 0 ? '' : 'none';
+                        const badge = sec.querySelector('.section-count-badge');
+                        if (badge) badge.textContent = secVisible;
+                    });
+                    const nm = document.getElementById('iqNoMatches');
+                    if (nm) nm.classList.toggle('d-none', visible > 0);
+                },
+                toggleAll: function () {
+                    allExpanded = !allExpanded;
+                    document.querySelectorAll('#iqAccordion .accordion-collapse').forEach(function (el) {
+                        if (!window.bootstrap) return;
+                        const inst = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+                        if (allExpanded) inst.show(); else inst.hide();
+                    });
+                    const lbl = document.getElementById('iqToggleAllLabel');
+                    if (lbl) lbl.textContent = allExpanded ? 'Collapse All' : 'Expand All';
+                }
+            };
         })();
     </script>
 </body>

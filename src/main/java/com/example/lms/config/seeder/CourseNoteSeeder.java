@@ -4,6 +4,7 @@ import com.example.lms.course.model.Course;
 import com.example.lms.course.model.CourseNote;
 import com.example.lms.course.repository.CourseNoteRepository;
 import com.example.lms.course.repository.CourseRepository;
+import com.example.lms.course.service.impl.CourseNoteServiceImpl;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -26,6 +27,7 @@ public class CourseNoteSeeder {
 
     private static final String TARGET_COURSE_TITLE = "Core Java & OOP Mastery";
     private static final String NOTES_BASE_PATH = "course-notes/core-java-oop/";
+    private static final String INTERVIEW_FILE = "interview_questions_java_fundamentals.md";
 
     private record NoteFileSpec(String fileName, String fallbackSectionName, int baseSectionOrder) {}
 
@@ -58,27 +60,47 @@ public class CourseNoteSeeder {
             }
 
             Course course = courseOpt.get();
-            long existingCount = noteRepository.countByCourse(course);
-            if (existingCount > 0) {
-                System.out.println("✅ CourseNoteSeeder: Notes already seeded for '" + course.getTitle()
-                        + "' (id=" + course.getId() + ", count=" + existingCount + ").");
-                return;
-            }
 
-            List<CourseNote> notesToSave = new ArrayList<>();
-            for (NoteFileSpec spec : NOTE_FILES) {
-                String markdown = readResourceUtf8(NOTES_BASE_PATH + spec.fileName());
-                if (markdown == null || markdown.isBlank()) {
-                    System.out.println("⚠️ CourseNoteSeeder: Missing resource " + spec.fileName());
-                    continue;
+            // 1. Seed Study Notes (idempotent per category)
+            long existingNotesCount = noteRepository.countStudyNotesByCourse(course);
+            if (existingNotesCount > 0) {
+                System.out.println("✅ CourseNoteSeeder: Study notes already seeded for '" + course.getTitle()
+                        + "' (id=" + course.getId() + ", count=" + existingNotesCount + ").");
+            } else {
+                List<CourseNote> notesToSave = new ArrayList<>();
+                for (NoteFileSpec spec : NOTE_FILES) {
+                    String markdown = readResourceUtf8(NOTES_BASE_PATH + spec.fileName());
+                    if (markdown == null || markdown.isBlank()) {
+                        System.out.println("⚠️ CourseNoteSeeder: Missing resource " + spec.fileName());
+                        continue;
+                    }
+                    notesToSave.addAll(parseMarkdownIntoNotes(course, spec, markdown));
                 }
-                notesToSave.addAll(parseMarkdownIntoNotes(course, spec, markdown));
+                if (!notesToSave.isEmpty()) {
+                    noteRepository.saveAll(notesToSave);
+                    System.out.println("✅ CourseNoteSeeder: Seeded " + notesToSave.size()
+                            + " section-wise notes for '" + course.getTitle() + "' (id=" + course.getId() + ").");
+                }
             }
 
-            if (!notesToSave.isEmpty()) {
-                noteRepository.saveAll(notesToSave);
-                System.out.println("✅ CourseNoteSeeder: Seeded " + notesToSave.size()
-                        + " section-wise notes for '" + course.getTitle() + "' (id=" + course.getId() + ").");
+            // 2. Seed Interview Questions (idempotent per category)
+            long existingInterviewCount = noteRepository.countByCourseAndCategory(
+                    course, CourseNoteServiceImpl.CATEGORY_INTERVIEW);
+            if (existingInterviewCount > 0) {
+                System.out.println("✅ CourseNoteSeeder: Interview Q&A already seeded for '" + course.getTitle()
+                        + "' (id=" + course.getId() + ", count=" + existingInterviewCount + ").");
+            } else {
+                String interviewMd = readResourceUtf8(NOTES_BASE_PATH + INTERVIEW_FILE);
+                if (interviewMd != null && !interviewMd.isBlank()) {
+                    List<CourseNote> interviewNotes = parseInterviewMarkdown(course, interviewMd);
+                    if (!interviewNotes.isEmpty()) {
+                        noteRepository.saveAll(interviewNotes);
+                        System.out.println("✅ CourseNoteSeeder: Seeded " + interviewNotes.size()
+                                + " interview Q&A sections for '" + course.getTitle() + "' (id=" + course.getId() + ").");
+                    }
+                } else {
+                    System.out.println("⚠️ CourseNoteSeeder: Missing resource " + INTERVIEW_FILE);
+                }
             }
         };
     }
@@ -121,12 +143,9 @@ public class CourseNoteSeeder {
             }
 
             if (!inCodeFence) {
-                // Skip top "Back to Master Index" blockquote line
                 if (trimmed.startsWith("> Back to ")) {
                     continue;
                 }
-
-                // Skip single H1 document banner before first part/section
                 if (currentTitle == null && buffer.isEmpty() && trimmed.startsWith("# ")
                         && !PART_HEADING_PATTERN.matcher(trimmed).matches()) {
                     continue;
@@ -135,7 +154,7 @@ public class CourseNoteSeeder {
                 Matcher partMatcher = PART_HEADING_PATTERN.matcher(trimmed);
                 if (partMatcher.matches()) {
                     displayOrder = flushNote(result, course, currentSection, currentSectionOrder,
-                            displayOrder, currentTitle, buffer);
+                            displayOrder, currentTitle, buffer, "NOTE");
                     currentTitle = null;
                     buffer.setLength(0);
 
@@ -149,7 +168,7 @@ public class CourseNoteSeeder {
                 Matcher sectionMatcher = SECTION_HEADING_PATTERN.matcher(trimmed);
                 if (sectionMatcher.matches()) {
                     displayOrder = flushNote(result, course, currentSection, currentSectionOrder,
-                            displayOrder, currentTitle, buffer);
+                            displayOrder, currentTitle, buffer, "NOTE");
                     buffer.setLength(0);
                     currentTitle = cleanHeading(sectionMatcher.group(1));
                     continue;
@@ -159,24 +178,72 @@ public class CourseNoteSeeder {
             buffer.append(line).append("\n");
         }
 
-        flushNote(result, course, currentSection, currentSectionOrder, displayOrder, currentTitle, buffer);
+        flushNote(result, course, currentSection, currentSectionOrder, displayOrder, currentTitle, buffer, "NOTE");
+        return result;
+    }
+
+    private List<CourseNote> parseInterviewMarkdown(Course course, String markdown) {
+        List<CourseNote> result = new ArrayList<>();
+        String[] lines = markdown.split("\n", -1);
+
+        String currentTitle = null;
+        StringBuilder buffer = new StringBuilder();
+        boolean inCodeFence = false;
+        int order = 1;
+
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("```")) {
+                inCodeFence = !inCodeFence;
+                buffer.append(line).append("\n");
+                continue;
+            }
+
+            if (!inCodeFence) {
+                Matcher sectionMatcher = SECTION_HEADING_PATTERN.matcher(trimmed);
+                if (sectionMatcher.matches()) {
+                    if (currentTitle != null) {
+                        String group = currentTitle.startsWith("19.")
+                                ? "Final Revision — Top 20 Questions"
+                                : "Core Java Fundamentals (Q1–Q113)";
+                        int secOrder = currentTitle.startsWith("19.") ? 2 : 1;
+                        order = flushNote(result, course, group, secOrder, order, currentTitle,
+                                buffer, CourseNoteServiceImpl.CATEGORY_INTERVIEW);
+                    }
+                    buffer.setLength(0);
+                    currentTitle = cleanHeading(sectionMatcher.group(1));
+                    continue;
+                }
+            }
+
+            buffer.append(line).append("\n");
+        }
+
+        if (currentTitle != null) {
+            String group = currentTitle.startsWith("19.")
+                    ? "Final Revision — Top 20 Questions"
+                    : "Core Java Fundamentals (Q1–Q113)";
+            int secOrder = currentTitle.startsWith("19.") ? 2 : 1;
+            flushNote(result, course, group, secOrder, order, currentTitle,
+                    buffer, CourseNoteServiceImpl.CATEGORY_INTERVIEW);
+        }
+
         return result;
     }
 
     private int flushNote(List<CourseNote> out, Course course, String sectionName, int sectionOrder,
-                          int displayOrder, String title, StringBuilder buffer) {
+                          int displayOrder, String title, StringBuilder buffer, String category) {
         String body = trimHorizontalRules(buffer.toString()).trim();
         if (body.isBlank()) {
             return displayOrder;
         }
         String finalTitle = (title != null && !title.isBlank()) ? title : "Section Overview & Visual Map";
         String summary = buildSummary(body);
-        out.add(new CourseNote(course, sectionName, sectionOrder, displayOrder, finalTitle, summary, body));
+        out.add(new CourseNote(course, sectionName, sectionOrder, displayOrder, finalTitle, summary, body, category));
         return displayOrder + 1;
     }
 
     private String cleanHeading(String raw) {
-        // Strip leading emojis while keeping titles crisp and readable
         return raw.replaceAll("^[^\\p{L}\\p{N}`]+", "").trim();
     }
 
@@ -193,24 +260,30 @@ public class CourseNoteSeeder {
 
     private String buildSummary(String markdown) {
         boolean inFence = false;
+        StringBuilder keywords = new StringBuilder();
         for (String line : markdown.split("\n")) {
             String t = line.trim();
             if (t.startsWith("```")) {
                 inFence = !inFence;
                 continue;
             }
-            if (inFence || t.isEmpty() || t.startsWith("#") || t.startsWith("|")
-                    || t.startsWith("---") || t.startsWith("> [!") || t.equals(">")) {
+            if (inFence || t.isEmpty() || t.startsWith("|") || t.startsWith("---")
+                    || t.startsWith("> [!") || t.equals(">")) {
                 continue;
             }
-            String clean = t.replaceAll("^[-*>]+\\s*", "")
+            String clean = t.replaceAll("^#+\\s*", "")
+                    .replaceAll("^[-*>]+\\s*", "")
                     .replace("**", "")
                     .replace("`", "")
                     .trim();
-            if (clean.length() >= 15) {
-                return clean.length() > 140 ? clean.substring(0, 137) + "..." : clean;
+            if (clean.length() >= 10) {
+                if (keywords.length() > 0) keywords.append(" | ");
+                keywords.append(clean);
+                if (keywords.length() > 260) {
+                    return keywords.substring(0, 257) + "...";
+                }
             }
         }
-        return "Detailed concept notes with code examples and diagrams.";
+        return keywords.length() > 0 ? keywords.toString() : "Detailed concept notes with code examples and diagrams.";
     }
 }

@@ -32,10 +32,18 @@ public class CourseNote {
     @Column(columnDefinition = "LONGTEXT", nullable = false)
     private String content;
 
+    @Column(length = 32)
+    private String category = "NOTE";
+
     public CourseNote() {}
 
     public CourseNote(Course course, String sectionName, Integer sectionOrder, Integer displayOrder,
                       String title, String summary, String content) {
+        this(course, sectionName, sectionOrder, displayOrder, title, summary, content, "NOTE");
+    }
+
+    public CourseNote(Course course, String sectionName, Integer sectionOrder, Integer displayOrder,
+                      String title, String summary, String content, String category) {
         this.course = course;
         this.sectionName = sectionName;
         this.sectionOrder = sectionOrder;
@@ -43,6 +51,7 @@ public class CourseNote {
         this.title = title;
         this.summary = summary;
         this.content = content;
+        this.category = (category != null && !category.isBlank()) ? category : "NOTE";
     }
 
     public Long getId() { return id; }
@@ -68,4 +77,7 @@ public class CourseNote {
 
     public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 }

@@ -17,6 +17,8 @@ import java.util.Map;
 @Transactional(readOnly = true)
 public class CourseNoteServiceImpl implements CourseNoteService {
 
+    public static final String CATEGORY_INTERVIEW = "INTERVIEW";
+
     private final CourseNoteRepository courseNoteRepository;
 
     @Autowired
@@ -26,20 +28,39 @@ public class CourseNoteServiceImpl implements CourseNoteService {
 
     @Override
     public List<CourseNote> getNotesByCourse(Course course) {
-        return courseNoteRepository.findByCourseOrderBySectionOrderAscDisplayOrderAsc(course);
+        return courseNoteRepository.findStudyNotesByCourse(course);
     }
 
     @Override
     public Map<String, List<CourseNote>> getNotesGroupedBySection(Course course) {
-        Map<String, List<CourseNote>> grouped = new LinkedHashMap<>();
-        for (CourseNote note : getNotesByCourse(course)) {
-            grouped.computeIfAbsent(note.getSectionName(), k -> new ArrayList<>()).add(note);
-        }
-        return grouped;
+        return groupBySection(getNotesByCourse(course));
     }
 
     @Override
     public long countNotesByCourse(Course course) {
-        return courseNoteRepository.countByCourse(course);
+        return courseNoteRepository.countStudyNotesByCourse(course);
+    }
+
+    @Override
+    public List<CourseNote> getInterviewQuestionsByCourse(Course course) {
+        return courseNoteRepository.findByCourseAndCategoryOrdered(course, CATEGORY_INTERVIEW);
+    }
+
+    @Override
+    public Map<String, List<CourseNote>> getInterviewQuestionsGroupedBySection(Course course) {
+        return groupBySection(getInterviewQuestionsByCourse(course));
+    }
+
+    @Override
+    public long countInterviewQuestionsByCourse(Course course) {
+        return courseNoteRepository.countByCourseAndCategory(course, CATEGORY_INTERVIEW);
+    }
+
+    private Map<String, List<CourseNote>> groupBySection(List<CourseNote> notes) {
+        Map<String, List<CourseNote>> grouped = new LinkedHashMap<>();
+        for (CourseNote note : notes) {
+            grouped.computeIfAbsent(note.getSectionName(), k -> new ArrayList<>()).add(note);
+        }
+        return grouped;
     }
 }

@@ -231,11 +231,16 @@ public class StudentController {
                 Course course = cOpt.get();
                 List<CourseNote> notes = courseNoteService.getNotesByCourse(course);
                 Map<String, List<CourseNote>> notesBySection = courseNoteService.getNotesGroupedBySection(course);
+                List<CourseNote> interviewNotes = courseNoteService.getInterviewQuestionsByCourse(course);
+                Map<String, List<CourseNote>> interviewBySection = courseNoteService.getInterviewQuestionsGroupedBySection(course);
                 model.addAttribute("course", course);
                 model.addAttribute("videos", videoService.getVideosByCourse(course));
                 model.addAttribute("notes", notes != null ? notes : Collections.emptyList());
                 model.addAttribute("notesBySection", notesBySection != null ? notesBySection : Collections.emptyMap());
                 model.addAttribute("notesCount", notes != null ? notes.size() : 0);
+                model.addAttribute("interviewNotes", interviewNotes != null ? interviewNotes : Collections.emptyList());
+                model.addAttribute("interviewBySection", interviewBySection != null ? interviewBySection : Collections.emptyMap());
+                model.addAttribute("interviewCount", interviewNotes != null ? interviewNotes.size() : 0);
                 model.addAttribute("assignments", assignmentService.getAssignmentsByCourseOrderByCreatedAtDesc(course));
                 model.addAttribute("exams", examService.getExamsByCourse(course));
             }
