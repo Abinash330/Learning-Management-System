@@ -132,21 +132,24 @@ public class StudentController {
 
     @GetMapping("/s-browse-courses")
     public String sbrowsecourses(Model model, Principal principal) {
+        List<Course> allCourses = courseService.getAllCourses();
+        List<Integer> enrolledCourseIds = new ArrayList<>();
+
         if (principal != null) {
             Optional<User> uOpt = userService.getUserByEmail(principal.getName());
             if (uOpt.isPresent()) {
                 User student = uOpt.get();
-                List<Course> allCourses = courseService.getAllCourses();
                 List<Enrollment> enrollments = enrollmentService.getEnrollmentsByStudent(student);
-                List<Integer> enrolledCourseIds = enrollments.stream()
+                enrolledCourseIds = enrollments.stream()
+                        .filter(e -> e.getCourse() != null && e.getCourse().getId() != null)
                         .map(e -> e.getCourse().getId())
                         .collect(Collectors.toList());
-                
-                model.addAttribute("allCourses", allCourses);
-                model.addAttribute("enrolledCourseIds", enrolledCourseIds);
                 model.addAttribute("name", student.getName());
             }
         }
+
+        model.addAttribute("allCourses", allCourses);
+        model.addAttribute("enrolledCourseIds", enrolledCourseIds);
         return "student/browse-courses";
     }
 

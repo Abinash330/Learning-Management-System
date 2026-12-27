@@ -97,7 +97,7 @@
                     <i class="bi bi-book-half" style="font-size:4rem;color:#c4b5fd;"></i>
                     <h4 class="text-muted mt-3">No enrolled courses yet</h4>
                     <p class="text-muted">Browse our catalog and enroll in a course to get started!</p>
-                    <a href="/s-search" class="btn btn-resume d-inline-block mt-2" style="width:auto;padding:0.7rem 2rem;">Browse Courses</a>
+                    <a href="/s-browse-courses" class="btn btn-resume d-inline-block mt-2" style="width:auto;padding:0.7rem 2rem;">Browse Courses</a>
                 </div>
             </c:when>
             <c:otherwise>

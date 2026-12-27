@@ -301,14 +301,14 @@
                             const isNew = n.id > lastSeen;
                             listEl.innerHTML += `
                             <li>
-                              <a href="/s-assignments" class="dropdown-item py-2 px-3 border-bottom border-secondary ${isNew ? 'border-start border-primary border-3' : ''}">
+                              <a href="/s-assignments" class="dropdown-item py-2 px-3 border-bottom border-secondary \${isNew ? 'border-start border-primary border-3' : ''}">
                                 <div class="d-flex gap-2 align-items-start">
                                   <i class="fa-solid fa-megaphone text-primary mt-1" style="font-size:0.85rem;"></i>
                                   <div>
-                                    <div class="fw-semibold text-white" style="font-size:0.85rem;">${n.title}</div>
-                                    <small class="text-muted">${n.noticeDate || ''}</small>
+                                    <div class="fw-semibold text-white" style="font-size:0.85rem;">\${n.title}</div>
+                                    <small class="text-muted">\${n.noticeDate || ''}</small>
                                   </div>
-                                  ${isNew ? '<span class="badge bg-primary ms-auto" style="font-size:0.6rem;">NEW</span>' : ''}
+                                  \${isNew ? '<span class="badge bg-primary ms-auto" style="font-size:0.6rem;">NEW</span>' : ''}
                                 </div>
                               </a>
                             </li>`;

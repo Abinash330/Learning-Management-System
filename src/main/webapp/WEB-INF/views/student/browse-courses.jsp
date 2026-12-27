@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -93,12 +94,13 @@
                                     <h5 class="fw-bold mb-2 mt-1" style="font-size:1.1rem;color:#1e293b;">${course.title}</h5>
                                     
                                     <div class="instructor-info">
-                                        <img src="https://ui-avatars.com/api/?name=${course.instructor != null ? course.instructor.name : 'Faculty'}&background=random" class="instructor-avatar" alt="Instructor Profile">
-                                        <span class="small text-muted fw-semibold">${course.instructor != null ? course.instructor.name : 'Unknown Faculty'}</span>
+                                        <c:set var="instructorName" value="${course.instructor != null && not empty course.instructor.name ? course.instructor.name : 'Faculty'}" />
+                                        <img src="https://ui-avatars.com/api/?name=${fn:replace(fn:escapeXml(instructorName), ' ', '+')}&background=random" class="instructor-avatar" alt="Instructor Profile">
+                                        <span class="small text-muted fw-semibold"><c:out value="${instructorName}" /></span>
                                     </div>
 
                                     <p class="small text-muted mb-4" style="font-size:0.85rem;flex-grow:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
-                                        ${course.description}
+                                        <c:out value="${course.description}" />
                                     </p>
 
                                     <!-- Actions -->
@@ -111,7 +113,7 @@
                                         <c:otherwise>
                                             <form action="/s-enroll" method="POST" class="mt-auto">
                                                 <input type="hidden" name="course_id" value="${course.id}">
-                                                <button type="button" class="btn btn-enroll" onclick="confirmEnroll(this.form, '${course.title.replaceAll('\'', '\\\'')}')">
+                                                <button type="button" class="btn btn-enroll" data-course-title="${fn:escapeXml(course.title)}" onclick="confirmEnroll(this.form, this.dataset.courseTitle)">
                                                     <i class="bi bi-plus-circle me-1"></i> Enroll Now
                                                 </button>
                                             </form>
@@ -127,13 +129,18 @@
     </div>
 
     <jsp:include page="/WEB-INF/views/common/sfooter.jsp" />
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         function confirmEnroll(form, courseTitle) {
+            const safeTitle = String(courseTitle || 'this course')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
             Swal.fire({
                 title: 'Confirm Enrollment',
-                html: 'Are you sure you want to enroll in <b>' + courseTitle + '</b>?',
+                html: 'Are you sure you want to enroll in <b>' + safeTitle + '</b>?',
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#3b82f6',

@@ -150,7 +150,7 @@
                             <div class="alert alert-light text-center py-5 border shadow-sm rounded-4">
                                 <i class="fas fa-book-open fa-3x text-muted mb-3 d-block"></i>
                                 <h6>No courses enrolled yet.</h6>
-                                <a href="/s-search" class="btn btn-primary mt-2 rounded-pill px-4">Explore Courses</a>
+                                <a href="/s-browse-courses" class="btn btn-primary mt-2 rounded-pill px-4">Explore Courses</a>
                             </div>
                         </c:when>
                         <c:otherwise>

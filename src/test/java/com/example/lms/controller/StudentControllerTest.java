@@ -1,8 +1,10 @@
 package com.example.lms.controller;
 
 import com.example.lms.assignment.service.AssignmentService;
+import com.example.lms.course.model.Course;
 import com.example.lms.course.service.CourseService;
 import com.example.lms.doubt.service.DoubtService;
+import com.example.lms.enrollment.model.Enrollment;
 import com.example.lms.enrollment.service.EnrollmentService;
 import com.example.lms.exam.service.ExamService;
 import com.example.lms.notice.service.NoticeService;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -103,6 +106,43 @@ public class StudentControllerTest {
         mockMvc.perform(get("/s-courses").principal(() -> "student@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("student/courses"));
+    }
+
+    @Test
+    @WithMockUser(username = "student@test.com")
+    void testSBrowseCoursesShowsCatalogAndHandlesNullEnrollmentCourse() throws Exception {
+        User user = new User();
+        user.setEmail("student@test.com");
+        user.setName("Student");
+
+        Course enrolledCourse = new Course(1, "Java Full Stack Development", "Desc", null, 0);
+        Course otherCourse = new Course(2, "Core Java & OOP Mastery", "OOP Course", null, 0);
+
+        Enrollment validEnrollment = new Enrollment(1, user, enrolledCourse, 0);
+        Enrollment orphanedEnrollment = new Enrollment(2, user, null, 0);
+
+        when(userService.getUserByEmail("student@test.com")).thenReturn(Optional.of(user));
+        when(courseService.getAllCourses()).thenReturn(List.of(enrolledCourse, otherCourse));
+        when(enrollmentService.getEnrollmentsByStudent(user)).thenReturn(List.of(validEnrollment, orphanedEnrollment));
+
+        mockMvc.perform(get("/s-browse-courses").principal(() -> "student@test.com"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("student/browse-courses"))
+                .andExpect(model().attribute("allCourses", List.of(enrolledCourse, otherCourse)))
+                .andExpect(model().attribute("enrolledCourseIds", List.of(1)))
+                .andExpect(model().attribute("name", "Student"));
+    }
+
+    @Test
+    void testSBrowseCoursesPopulatesCoursesWithoutPrincipal() throws Exception {
+        Course course = new Course(1, "Core Java & OOP Mastery", "OOP Course", null, 0);
+        when(courseService.getAllCourses()).thenReturn(List.of(course));
+
+        mockMvc.perform(get("/s-browse-courses"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("student/browse-courses"))
+                .andExpect(model().attribute("allCourses", List.of(course)))
+                .andExpect(model().attribute("enrolledCourseIds", Collections.emptyList()));
     }
 
     @Test
